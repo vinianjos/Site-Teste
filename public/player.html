@@ -5,251 +5,190 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Digital Signage Player</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: sans-serif; }
-
-    #stage { position: fixed; inset: 0; background: #000; }
-    .slide { position: absolute; inset: 0; opacity: 0; transition: opacity .7s ease; pointer-events: none; }
-    .slide.active { opacity: 1; pointer-events: auto; }
-    .slide iframe { width: 100%; height: 100%; border: none; }
-    .slide img { width: 100%; height: 100%; object-fit: contain; }
-    .slide video { width: 100%; height: 100%; object-fit: contain; }
-
-    #osd {
-      position: fixed; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,.7);
-      color: #fff; display: flex; align-items: center; justify-content: space-between;
-      padding: .4rem 1rem; font-size: .8rem; z-index: 100;
-      transform: translateY(100%); transition: transform .3s;
-    }
-    #osd.show { transform: translateY(0); }
-    #osd-title { font-weight: 600; }
-    #osd-info { color: #aaa; }
-    #osd-clock { font-variant-numeric: tabular-nums; }
-
-    #progress-bar { position: fixed; bottom: 0; left: 0; height: 3px; background: #4f46e5; z-index: 101; transition: width linear; }
-
-    #setup-screen {
-      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      background: linear-gradient(135deg, #1a1a2e, #0f3460);
-      flex-direction: column; gap: 1.5rem; color: #fff; text-align: center; padding: 2rem;
-    }
-    #setup-screen svg { width: 64px; height: 64px; color: #4f46e5; }
-    #setup-screen h1 { font-size: 2rem; font-weight: 700; }
-    #setup-screen p { color: #94a3b8; max-width: 400px; }
-    #setup-screen input { padding: .7rem 1rem; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 1rem; width: 320px; text-align: center; }
-    #setup-screen button { padding: .7rem 2rem; border-radius: 8px; background: #4f46e5; color: #fff; font-size: 1rem; cursor: pointer; border: none; }
-    #setup-error { color: #f87171; font-size: .875rem; }
-
-    #no-content {
-      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      background: #0f172a; flex-direction: column; gap: 1rem; color: #64748b;
-    }
-    #no-content svg { width: 80px; height: 80px; opacity: .3; }
-    #no-content h2 { font-size: 1.5rem; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:#000; color:#fff; font-family:sans-serif; overflow:hidden; width:100vw; height:100vh; }
+    #setup { display:flex; align-items:center; justify-content:center; height:100vh;
+      background:radial-gradient(ellipse at 60% 30%,#312e81 0%,#0f172a 70%); }
+    .setup-box { background:#1e293b; border:1px solid #334155; border-radius:12px;
+      padding:2.5rem; width:420px; text-align:center; }
+    .setup-logo { width:48px; height:48px; color:#4f46e5; margin:0 auto 1rem; }
+    .setup-box h1 { font-size:1.4rem; margin-bottom:.25rem; }
+    .setup-box p { color:#94a3b8; font-size:.9rem; margin-bottom:2rem; }
+    .setup-box input { width:100%; padding:.75rem 1rem; background:#0f172a; border:1px solid #334155;
+      border-radius:8px; color:#fff; font-size:.9rem; margin-bottom:1rem; outline:none; }
+    .setup-box input:focus { border-color:#4f46e5; }
+    .setup-box button { width:100%; padding:.75rem; background:#4f46e5; color:#fff;
+      border:none; border-radius:8px; font-size:1rem; cursor:pointer; }
+    .setup-box button:hover { background:#3730a3; }
+    .setup-error { color:#f87171; font-size:.85rem; margin-top:.75rem; min-height:1.2rem; }
+    #player { display:none; width:100vw; height:100vh; position:relative; background:#000; }
+    .slide { position:absolute; inset:0; opacity:0; transition:opacity .8s ease; pointer-events:none; }
+    .slide.active { opacity:1; pointer-events:auto; }
+    .slide iframe,.slide img,.slide video { width:100%; height:100%; border:none; object-fit:contain; background:#000; }
+    #progress-bar { position:fixed; bottom:0; left:0; height:3px; background:#4f46e5; transition:width linear; z-index:100; }
+    #info { position:fixed; top:1rem; right:1rem; background:rgba(0,0,0,.75); padding:.75rem 1rem;
+      border-radius:8px; font-size:.8rem; color:#94a3b8; z-index:100; display:none; line-height:1.8;
+      backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.08); }
+    #info.visible { display:block; }
+    #clock { position:fixed; bottom:1.5rem; right:1.5rem; font-size:2rem; font-weight:700;
+      color:rgba(255,255,255,.12); z-index:50; font-variant-numeric:tabular-nums; }
+    #no-content { display:none; align-items:center; justify-content:center; flex-direction:column;
+      gap:1rem; height:100vh; color:#334155; }
+    #no-content h2 { font-size:1.5rem; }
+    #reconnect { position:fixed; top:1rem; left:1rem; background:rgba(239,68,68,.15);
+      border:1px solid rgba(239,68,68,.3); color:#fca5a5; padding:.5rem 1rem;
+      border-radius:8px; font-size:.8rem; z-index:200; display:none; }
   </style>
 </head>
 <body>
-
-<!-- Token setup screen -->
-<div id="setup-screen">
-  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 3H4a1 1 0 00-1 1v12a1 1 0 001 1h7v2H8v2h8v-2h-3v-2h7a1 1 0 001-1V4a1 1 0 00-1-1zm-1 12H5V5h14v10z"/></svg>
-  <h1>Digital Signage Player</h1>
-  <p>Insira o token desta tela para iniciar a exibição de conteúdo.</p>
-  <input type="text" id="token-input" placeholder="Token da tela (UUID)">
-  <div id="setup-error"></div>
-  <button onclick="startPlayer()">Iniciar Player</button>
+<div id="setup">
+  <div class="setup-box">
+    <svg class="setup-logo" viewBox="0 0 24 24" fill="currentColor"><path d="M20 3H4a1 1 0 00-1 1v12a1 1 0 001 1h7v2H8v2h8v-2h-3v-2h7a1 1 0 001-1V4a1 1 0 00-1-1zm-1 12H5V5h14v10z"/></svg>
+    <h1>Digital Signage Player</h1>
+    <p>Insira o token desta tela para exibir o conteúdo</p>
+    <input id="token-input" placeholder="Cole o token aqui..." autocomplete="off" spellcheck="false">
+    <button onclick="startPlayer()">Iniciar Player</button>
+    <div class="setup-error" id="setup-error"></div>
+    <p style="margin-top:1rem;font-size:.75rem;color:#475569">Pressione F11 para tela cheia</p>
+  </div>
 </div>
-
-<!-- No content -->
-<div id="no-content" style="display:none">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-  <h2>Sem conteúdo agendado</h2>
-  <p id="no-content-msg">Nenhuma playlist atribuída a esta tela.</p>
+<div id="player">
+  <div id="slides-container"></div>
+  <div id="progress-bar"></div>
+  <div id="clock"></div>
+  <div id="info">
+    <div id="info-screen">Tela: —</div>
+    <div id="info-playlist">Playlist: —</div>
+    <div id="info-item">Item: —</div>
+    <div id="info-next">Próximo: —</div>
+  </div>
+  <div id="reconnect">⟳ Reconectando...</div>
+  <div id="no-content" style="display:none">
+    <h2>Sem conteúdo</h2>
+    <p>Nenhuma playlist atribuída a esta tela</p>
+  </div>
 </div>
-
-<!-- Playback stage -->
-<div id="stage" style="display:none"></div>
-<div id="osd">
-  <span id="osd-title"></span>
-  <span id="osd-info"></span>
-  <span id="osd-clock"></span>
-</div>
-<div id="progress-bar"></div>
-
 <script>
-let token = null;
-let playlist = null;
-let items = [];
-let idx = 0;
-let timer = null;
-let progressTimer = null;
-let heartbeatInterval = null;
+const BASE = location.origin;
+let token='', items=[], currentIdx=0, timer=null, infoTimeout=null;
 
-// Read token from URL
-const urlToken = new URLSearchParams(location.search).get('token');
-if (urlToken) {
-  document.getElementById('token-input').value = urlToken;
-  document.getElementById('setup-screen').style.display = 'none';
-  token = urlToken;
-  loadPlaylist();
+function init() {
+  const hash = location.hash.replace('#','');
+  const saved = localStorage.getItem('ds_token');
+  const val = hash.length > 10 ? hash : saved;
+  if (val) { document.getElementById('token-input').value = val; token = val; startPlayer(); }
 }
 
 async function startPlayer() {
-  const t = document.getElementById('token-input').value.trim();
-  if (!t) return;
-  token = t;
-  document.getElementById('setup-error').textContent = '';
+  token = document.getElementById('token-input').value.trim();
+  if (!token) { setErr('Informe o token'); return; }
+  setErr('');
   try {
     await loadPlaylist();
-    document.getElementById('setup-screen').style.display = 'none';
-    localStorage.setItem('ds_token', t);
-  } catch (e) {
-    document.getElementById('setup-error').textContent = e.message || 'Token inválido';
-  }
+    document.getElementById('setup').style.display = 'none';
+    document.getElementById('player').style.display = 'block';
+    localStorage.setItem('ds_token', token);
+    location.hash = token;
+    startClock();
+    setInterval(heartbeat, 30000);
+    setInterval(loadPlaylist, 60000);
+  } catch(e) { setErr(e.message || 'Token inválido'); }
 }
+
+function setErr(msg) { document.getElementById('setup-error').textContent = msg; }
 
 async function loadPlaylist() {
-  const r = await fetch(`/api/screens/player/${token}/playlist`);
-  if (!r.ok) throw new Error('Token inválido ou tela não encontrada');
+  const r = await fetch(`${BASE}/api/screens/player/${token}/playlist`);
+  if (!r.ok) throw new Error('Token inválido ou servidor inacessível');
   const data = await r.json();
-  playlist = data.playlist;
-  items = data.items || [];
-
-  if (!items.length) {
-    showNoContent(playlist ? 'Playlist vazia. Adicione conteúdos no painel.' : 'Nenhuma playlist atribuída a esta tela.');
-    return;
-  }
-  document.getElementById('no-content').style.display = 'none';
-  document.getElementById('stage').style.display = '';
-  startPlayback();
-}
-
-function showNoContent(msg) {
-  document.getElementById('no-content').style.display = 'flex';
-  document.getElementById('no-content-msg').textContent = msg;
-  document.getElementById('stage').style.display = 'none';
-  // Keep retrying every 60s
-  setTimeout(() => loadPlaylist(), 60000);
-}
-
-function startPlayback() {
-  clearAll();
-  buildSlides();
-  idx = 0;
-  showSlide(idx);
-  startHeartbeat();
+  document.getElementById('info-screen').textContent = 'Tela: ' + data.screen.name;
+  document.getElementById('info-playlist').textContent = 'Playlist: ' + (data.playlist?.name || '—');
+  const newItems = data.items || [];
+  if (!newItems.length) { document.getElementById('no-content').style.display='flex'; return; }
+  document.getElementById('no-content').style.display='none';
+  const hash = JSON.stringify(newItems.map(i=>i.id+':'+i.duration));
+  const old = JSON.stringify(items.map(i=>i.id+':'+i.duration));
+  if (hash !== old) { items = newItems; buildSlides(); if(currentIdx>=items.length) currentIdx=0; showSlide(currentIdx); }
 }
 
 function buildSlides() {
-  const stage = document.getElementById('stage');
-  stage.innerHTML = '';
+  const c = document.getElementById('slides-container');
+  c.innerHTML = '';
   items.forEach((item, i) => {
-    const div = document.createElement('div');
-    div.className = 'slide';
-    div.id = `slide-${i}`;
-    div.innerHTML = buildSlideContent(item);
-    stage.appendChild(div);
+    const s = document.createElement('div');
+    s.className = 'slide'; s.id = 'slide-'+i;
+    s.innerHTML = buildContent(item);
+    c.appendChild(s);
   });
 }
 
-function buildSlideContent(item) {
+function buildContent(item) {
   const type = item.media_type || item.type;
-  if (type === 'image' && item.media_url) return `<img src="${item.media_url}" alt="">`;
-  if (type === 'video' && item.media_url) return `<video src="${item.media_url}" autoplay muted playsinline></video>`;
-  if (type === 'webpage' && item.media_url) return `<iframe src="${item.media_url}" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>`;
-  if (type === 'html' || type === 'media') {
-    // Try to parse content JSON
-    let html = '';
-    try { const c = JSON.parse(item.content || '{}'); html = c.html || ''; } catch {}
-    if (!html && item.media_filename) return `<iframe src="/uploads/${item.media_filename}"></iframe>`;
-    if (html) {
-      const blob = new Blob([html], { type: 'text/html' });
-      return `<iframe src="${URL.createObjectURL(blob)}" sandbox="allow-scripts"></iframe>`;
-    }
+  let ct = item.content;
+  try { if(typeof ct==='string') ct=JSON.parse(ct); } catch{}
+  if (type==='image' && item.media_url) return `<img src="${item.media_url}" alt="">`;
+  if (type==='video' && item.media_url) return `<video src="${item.media_url}" autoplay muted loop playsinline></video>`;
+  if (type==='webpage' && item.media_url) return `<iframe src="${item.media_url}" sandbox="allow-scripts allow-same-origin allow-forms" allowfullscreen></iframe>`;
+  if (type==='html') {
+    if (item.media_filename) return `<iframe src="/uploads/${item.media_filename}" sandbox="allow-scripts"></iframe>`;
+    const html = ct?.html || '';
+    const blob = new Blob([html],{type:'text/html'});
+    return `<iframe src="${URL.createObjectURL(blob)}" sandbox="allow-scripts"></iframe>`;
   }
-  return `<div style="display:flex;align-items:center;justify-content:center;height:100%;background:#0f172a;color:#64748b;font-size:2rem">📺</div>`;
+  if (item.media_url) return `<iframe src="${item.media_url}"></iframe>`;
+  return `<div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#0f172a;color:#334155;font-size:1.5rem">Sem conteúdo</div>`;
 }
 
-function showSlide(i) {
-  document.querySelectorAll('.slide').forEach(s => s.classList.remove('active'));
-  const slide = document.getElementById(`slide-${i}`);
-  if (!slide) return;
-  slide.classList.add('active');
-
-  const item = items[i];
-  const dur = (item.duration || 10) * 1000;
-
-  updateOSD(item, i);
-  updateProgress(dur);
-
-  // Auto-advance
-  timer = setTimeout(() => {
-    idx = (idx + 1) % items.length;
-    if (idx === 0) {
-      // Reload playlist on loop to pick up changes
-      loadPlaylist().catch(() => {});
-    } else {
-      showSlide(idx);
-    }
-  }, dur);
-}
-
-function updateOSD(item, i) {
-  const name = item.media_name || item.name || `Item ${i+1}`;
-  document.getElementById('osd-title').textContent = name;
-  document.getElementById('osd-info').textContent = `${i+1}/${items.length} · ${item.duration}s`;
-  // Show OSD briefly
-  const osd = document.getElementById('osd');
-  osd.classList.add('show');
-  clearTimeout(updateOSD._t);
-  updateOSD._t = setTimeout(() => osd.classList.remove('show'), 3000);
-}
-
-function updateProgress(dur) {
+function showSlide(idx) {
+  clearTimeout(timer);
+  document.querySelectorAll('.slide').forEach((s,i) => s.classList.toggle('active',i===idx));
+  const item = items[idx];
+  if (!item) return;
+  currentIdx = idx;
+  const dur = (item.duration||10)*1000;
+  document.getElementById('info-item').textContent = `Item ${idx+1}/${items.length}: ${item.media_name||'Item'}`;
+  const next = items[(idx+1)%items.length];
+  document.getElementById('info-next').textContent = 'Próximo: '+(next?.media_name||'—');
+  const vid = document.querySelector(`#slide-${idx} video`);
+  if (vid) { vid.currentTime=0; vid.play().catch(()=>{}); }
   const bar = document.getElementById('progress-bar');
-  bar.style.transition = 'none';
-  bar.style.width = '0%';
-  setTimeout(() => {
-    bar.style.transition = `width ${dur}ms linear`;
-    bar.style.width = '100%';
-  }, 50);
+  bar.style.transition='none'; bar.style.width='0%';
+  requestAnimationFrame(()=>{ bar.style.transition=`width ${dur}ms linear`; bar.style.width='100%'; });
+  timer = setTimeout(()=>showSlide((idx+1)%items.length), dur);
 }
 
-// Clock
-setInterval(() => {
-  document.getElementById('osd-clock').textContent = new Date().toLocaleTimeString('pt-BR');
-}, 1000);
+async function heartbeat() {
+  try { await fetch(`${BASE}/api/screens/player/${token}/heartbeat`,{method:'POST'}); document.getElementById('reconnect').style.display='none'; }
+  catch { document.getElementById('reconnect').style.display='block'; }
+}
 
-// Keyboard controls
+function startClock() {
+  const c = document.getElementById('clock');
+  const upd = ()=>{ c.textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); };
+  upd(); setInterval(upd,10000);
+}
+
 document.addEventListener('keydown', e => {
-  if (e.key === 'ArrowRight' || e.key === 'n') nextSlide();
-  if (e.key === 'ArrowLeft' || e.key === 'p') prevSlide();
-  if (e.key === 'i') toggleOSD();
-  if (e.key === 'f') toggleFullscreen();
+  if (document.getElementById('player').style.display==='none') return;
+  if (e.key==='ArrowRight'||e.key==='n') showSlide((currentIdx+1)%items.length);
+  if (e.key==='ArrowLeft'||e.key==='p') showSlide((currentIdx-1+items.length)%items.length);
+  if (e.key==='i'||e.key==='I') {
+    const info = document.getElementById('info');
+    info.classList.toggle('visible');
+    clearTimeout(infoTimeout);
+    if (info.classList.contains('visible')) infoTimeout=setTimeout(()=>info.classList.remove('visible'),5000);
+  }
+  if (e.key==='f'||e.key==='F') {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+    else document.exitFullscreen();
+  }
+});
+document.addEventListener('dblclick',()=>{
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
 });
 
-function nextSlide() { clearAll(); idx = (idx + 1) % items.length; showSlide(idx); }
-function prevSlide() { clearAll(); idx = (idx - 1 + items.length) % items.length; showSlide(idx); }
-function toggleOSD() { document.getElementById('osd').classList.toggle('show'); }
-function toggleFullscreen() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
-
-function clearAll() { clearTimeout(timer); }
-
-function startHeartbeat() {
-  clearInterval(heartbeatInterval);
-  heartbeatInterval = setInterval(async () => {
-    try { await fetch(`/api/screens/player/${token}/heartbeat`, { method: 'POST' }); } catch {}
-  }, 30000);
-}
-
-// Double-click to go fullscreen
-document.addEventListener('dblclick', toggleFullscreen);
-
-// Restore token from localStorage
-if (!token) {
-  const saved = localStorage.getItem('ds_token');
-  if (saved) document.getElementById('token-input').value = saved;
-}
+init();
 </script>
 </body>
 </html>
