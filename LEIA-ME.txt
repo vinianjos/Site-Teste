@@ -1,0 +1,54 @@
+╔══════════════════════════════════════════════════════════╗
+║           DIGITAL SIGNAGE - Sistema de TV Corporativa    ║
+╚══════════════════════════════════════════════════════════╝
+
+ANTES DE COMEÇAR - Instale o Node.js:
+──────────────────────────────────────
+1. Abra o navegador (Chrome, Firefox, Edge)
+2. Acesse: https://nodejs.org
+3. Clique no botão verde "LTS" para baixar
+4. Abra o arquivo baixado e instale (clique em Next várias vezes)
+5. REINICIE o computador após instalar
+
+
+COMO INICIAR O SISTEMA:
+──────────────────────────────────────
+• Windows:
+  Dê dois cliques em: INICIAR-WINDOWS.bat
+  (Se aparecer aviso de segurança, clique em "Executar assim mesmo")
+
+• Mac:
+  Clique direito em INICIAR-MAC-LINUX.sh → "Abrir com Terminal"
+
+• Linux:
+  Terminal: bash INICIAR-MAC-LINUX.sh
+
+
+APÓS INICIAR:
+──────────────────────────────────────
+O navegador abrirá automaticamente com o endereço:
+  http://localhost:3000
+
+Login inicial:
+  Email: admin@signage.local
+  Senha: admin123
+  (Troque a senha após o primeiro acesso!)
+
+
+PARA AS TVs/MONITORES:
+──────────────────────────────────────
+Em cada TV/monitor conectado a um computador:
+1. Abra o navegador
+2. Acesse: http://[IP-DO-SERVIDOR]:3000/player.html
+   (O IP aparece no painel em Telas → Token)
+3. Cole o Token da tela e clique "Iniciar Player"
+4. Pressione F11 para tela cheia
+
+
+IMPORTANTE:
+──────────────────────────────────────
+• Deixe o computador servidor LIGADO e o terminal ABERTO
+• O sistema só funciona enquanto o terminal estiver aberto
+• Para encerrar: feche o terminal ou pressione Ctrl+C
+
+Suporte: admin@signage.local
